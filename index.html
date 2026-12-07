@@ -70,6 +70,7 @@ label small{display:block;color:var(--mut);margin-bottom:4px}
 .lyrd .bar{margin:8px 0 0}.lyrd .st{color:var(--mut);font-size:14px}
 .tabs{display:flex;gap:6px;margin-bottom:8px}.tabs button{flex:1;padding:8px}.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #lyr{white-space:pre-wrap;font-size:clamp(18px,1.5vw,26px);line-height:1.6;padding:6px 10px 40vh;scroll-behavior:smooth}
+#lyr .ln{min-height:1em}#lyr.sy .ln{opacity:.42;transition:opacity .3s}#lyr.sy .ln.cur{opacity:1;font-weight:600}
 #lyr .o{display:block;color:var(--mut);font-size:.72em;line-height:1.3;margin-bottom:.35em}
 #lyr .h{font-family:"Big Shoulders Display",sans-serif;font-size:1.4em;font-weight:800;margin-bottom:.4em;white-space:normal}
 .side{display:flex;flex-direction:column;max-height:calc(100vh - 140px)}.side>.queue{flex:1;max-height:none}
@@ -121,6 +122,7 @@ textarea{min-height:180px}
     <aside class="side"><div class="tabs"><button id="tQ" aria-pressed="true">Llista</button><button id="tL" aria-pressed="false">Lletra en català</button></div>
       <div class="queue" id="qBox"><h2 id="qTitle">Llista</h2><div id="queue"></div></div>
       <div class="queue" id="lyr" hidden></div>
+      <div class="bar" id="offBar" hidden style="margin:8px 0 0;gap:6px;align-items:center"><span class="st" style="color:var(--mut);font-size:14px">Lletra</span><button id="offM" title="La lletra va endarrerida">−1 s</button><button id="offP" title="La lletra va avançada">+1 s</button><span id="offV" style="color:var(--mut);font-size:14px"></span></div>
       <label class="chk" style="margin-top:8px"><input type="checkbox" id="showO"> Mostra també la lletra original</label></aside>
   </div>
 </section>
@@ -134,6 +136,7 @@ textarea{min-height:180px}
       <button id="delS">Esborra</button>
     </div>
     <p class="help">Cada tema necessita un enllaç: de Spotify (Compartir › Copiar l'enllaç de la cançó), de YouTube, de Vimeo, un enllaç directe a un .mp4/.mp3, o un fitxer del teu ordinador (botó <b>Fitxer…</b> de cada tema). Els fitxers propis es reprodueixen aquí mateix, sense anuncis, i el reproductor els recorda: només els has de triar una vegada a cada ordinador. Els temes marcats en groc encara no tenen enllaç ni fitxer.</p>
+    <div class="bar"><button class="pri" id="prepAll">Busca i tradueix totes les lletres de la sessió</button><span class="st" id="prepSt" style="color:var(--mut)"></span></div>
     <div id="rows"></div>
     <div class="bar" style="margin-top:12px"><button id="addR">+ Afegeix un tema</button><button id="addF">+ Afegeix vídeos o àudios de l'ordinador</button><input type="file" id="addFIn" multiple accept="video/*,audio/*" hidden><input type="file" id="rowFIn" accept="video/*,audio/*" hidden></div>
     <details open>
@@ -141,6 +144,11 @@ textarea{min-height:180px}
       <p class="help">Una línia per tema, com al teu document: <i>Títol – Artista – enllaç</i>. Si la línia acaba amb «Spotify» i no té enllaç, quedarà marcada perquè l'hi afegeixis. Els temes s'afegeixen al final de la sessió actual.</p>
       <textarea id="paste" placeholder="Juke – Little Walter - https://youtu.be/kWLQSplVP3Y"></textarea>
       <div class="bar" style="margin-top:8px"><button class="pri" id="doPaste">Afegeix aquests temes</button></div>
+    </details>
+    <details>
+      <summary>Traductor</summary>
+      <p class="help">Les lletres es busquen a LRCLIB (gratuït) i es tradueixen amb MyMemory, que sense correu permet unes 4 o 5 cançons al dia. Si hi poses el teu correu, el límit puja a unes 50. El correu només s'envia a MyMemory.</p>
+      <label><small>Correu (opcional)</small><input id="mmEmail" type="email" placeholder="el-teu-correu@exemple.cat"></label>
     </details>
     <details>
       <summary>Desa o porta la llista a un altre ordinador</summary>
@@ -259,7 +267,7 @@ let spApi=null,spMaking=false;
 window.onSpotifyIframeApiReady=api=>{spApi=api;if(spPending){const p=spPending;spPending=null;playSP(p)}};
 function makeSP(uri){spMaking=true;
   spApi.createController($('spEl'),{width:'100%',height:232,uri},c=>{
-    sp=c;spMaking=false;c.addListener('playback_update',e=>{const d=e.data;spState.paused=d.isPaused;spState.pos=d.position;spState.dur=d.duration;
+    sp=c;spMaking=false;c.addListener('playback_update',e=>{const d=e.data;spState.paused=d.isPaused;spState.pos=d.position;spState.at=performance.now();spState.dur=d.duration;
       if(kind==='spotify'){updPP(!d.isPaused);if(d.duration>0&&d.position>=d.duration-800&&!spState.ended){spState.ended=true;onEnded()}}});
     c.addListener('ready',()=>{try{c.play()}catch(e){}});
     if(spPending){const p=spPending;spPending=null;playSP(p)}});
@@ -352,12 +360,13 @@ function renderRows(){
     <details class="lyrd"${it.lyricsCa?'':''}><summary>Lletra ${it.lyricsCa?'<span class="tag ok">traduïda ✓</span>':it.lyrics?'<span class="tag falta">sense traduir</span>':'(cap)'}</summary>
       <div class="two"><label><small>Original (enganxa-la aquí)</small><textarea data-f="lyrics">${esc(it.lyrics)}</textarea></label>
       <label><small>En català (es pot corregir)</small><textarea data-f="lyricsCa">${esc(it.lyricsCa)}</textarea></label></div>
-      <div class="bar"><button data-op="tr" class="pri">Tradueix al català</button><button data-op="gt">Obre-la al Google Traductor ↗</button><span class="st"></span></div></details>
+      <div class="bar"><button data-op="auto" class="pri">Busca i tradueix la lletra</button><button data-op="tr">Tradueix la que he enganxat</button><button data-op="gt">Obre-la al Google Traductor ↗</button><span class="st"></span></div></details>
     <label class="note"><small>Nota per a la pantalla (opcional: any, disc, comentari)</small><input data-f="note" value="${esc(it.note)}"></label></div>`}).join('')||'<p class="empty">Cap tema encara.</p>';
 }
 $('rows').addEventListener('change',e=>{const r=e.target.closest('.row'),f=e.target.dataset.f;if(!r||!f)return;
   const it=S().items[+r.dataset.i];it[f]=e.target.value.trim();if(f==='url')it.wantSp=false;save();renderSessSel();if(f==='url')renderRows()});
 $('rows').addEventListener('click',e=>{const b=e.target.closest('button[data-op]');if(!b)return;const it=S().items,i=+b.closest('.row').dataset.i;
+  if(b.dataset.op==='auto'){autoRow(b.closest('.row'),it[i]);return}
   if(b.dataset.op==='tr'){translateRow(b.closest('.row'),it[i]);return}
   if(b.dataset.op==='gt'){const t=b.closest('.row').querySelector('[data-f=lyrics]').value.trim();
     if(!t){toast('Primer enganxa la lletra original');return}
@@ -379,49 +388,90 @@ $('exp').onclick=()=>{const b=new Blob([JSON.stringify(db,null,1)],{type:'applic
   a.href=URL.createObjectURL(b);a.download='sessions-blues.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 $('impB').onclick=()=>$('impIn').click();
 $('impIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());
-  const add=(d.sessions||[]).filter(s=>s&&Array.isArray(s.items)).map(s=>({id:uid(),name:String(s.name||'Sessió'),items:s.items.map(it=>({id:uid(),title:String(it.title||''),artist:String(it.artist||''),url:String(it.url||''),note:String(it.note||''),lyrics:String(it.lyrics||''),lyricsCa:String(it.lyricsCa||'')}))}));
+  const add=(d.sessions||[]).filter(s=>s&&Array.isArray(s.items)).map(s=>({id:uid(),name:String(s.name||'Sessió'),items:s.items.map(it=>({id:uid(),title:String(it.title||''),artist:String(it.artist||''),url:String(it.url||''),note:String(it.note||''),times:Array.isArray(it.times)?it.times.map(Number):null,off:+it.off||0,lyrics:String(it.lyrics||''),lyricsCa:String(it.lyricsCa||'')}))}));
   db.sessions.push(...add);save();renderAll();toast(`${add.length} sessions carregades`)}catch(err){toast('Aquest fitxer no és una llista vàlida')}e.target.value=''};
 
 // ---------- traducció ----------
-async function mm(q){const r=await fetch('https://api.mymemory.translated.net/get?langpair=en|ca&q='+encodeURIComponent(q));
-  const d=await r.json();if(d.responseStatus!=200&&d.responseStatus!=='200')throw new Error(d.responseDetails||'error');
-  const t=d.responseData&&d.responseData.translatedText||'';if(/MYMEMORY WARNING|QUOTA/i.test(t))throw new Error('quota');
+async function mm(q){const e=(db.mmEmail||'').trim();
+  const r=await fetch('https://api.mymemory.translated.net/get?langpair=en|ca&q='+encodeURIComponent(q)+(e?'&de='+encodeURIComponent(e):''));
+  const d=await r.json();const t=d.responseData&&d.responseData.translatedText||'';
+  if(/MYMEMORY WARNING|QUOTA/i.test(t)||d.responseStatus==429)throw new Error('quota');
+  if(d.responseStatus!=200)throw new Error(d.responseDetails||'error');
   const x=document.createElement('textarea');x.innerHTML=t;return x.value}
+async function translateText(src,st){const lines=src.split('\n'),res=[];let chunk=[],done=0;
+  const flush=async()=>{const body=chunk.filter(l=>l.trim());if(body.length){let t=(await mm(body.join('\n'))).split('\n');
+      if(t.length!==body.length){t=[];for(const l of body)t.push(await mm(l))}
+      let k=0;for(const l of chunk)res.push(l.trim()?t[k++]:'')}else res.push(...chunk);
+    done+=chunk.length;if(st)st.textContent=`Traduint… ${Math.round(done/lines.length*100)}%`;chunk=[]};
+  for(const l of lines){if((chunk.join('\n')+l).length>450)await flush();chunk.push(l)}await flush();return res.join('\n')}
+function trErr(e){return /quota/i.test(e.message)?'S\'ha acabat el límit diari del traductor gratuït. Posa el teu correu a «Traductor» per ampliar-lo, fes servir el Google Traductor o torna-ho a provar demà.':'No s\'ha pogut traduir. Prova el botó del Google Traductor.'}
+// ---------- cerca de lletres (LRCLIB) ----------
+function parseLRC(s){const lines=[],times=[];for(const raw of s.split('\n')){const m=[...raw.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];if(!m.length)continue;
+  const txt=raw.replace(/\[[^\]]*\]/g,'').trim();for(const x of m){times.push(+x[1]*60+ +x[2]);lines.push(txt)}}
+  const o=times.map((t,i)=>[t,lines[i]]).sort((a,b)=>a[0]-b[0]);return{text:o.map(x=>x[1]).join('\n'),times:o.map(x=>x[0])}}
+async function findLyrics(it){
+  const artist=(it.artist||'').split(/,|&| and | feat/i)[0].trim(),title=(it.title||'').replace(/\(.*?\)/g,'').trim();
+  const r=await fetch('https://lrclib.net/api/search?track_name='+encodeURIComponent(title)+(artist?'&artist_name='+encodeURIComponent(artist):''));
+  if(!r.ok)throw new Error('net');const list=(await r.json()).filter(x=>!x.instrumental&&(x.syncedLyrics||x.plainLyrics));
+  const hit=list.find(x=>x.syncedLyrics)||list[0];if(!hit)return false;
+  if(hit.syncedLyrics){const p=parseLRC(hit.syncedLyrics);it.lyrics=p.text;it.times=p.times}else{it.lyrics=hit.plainLyrics.trim();it.times=null}
+  it.lyricsCa='';it.off=0;return true}
+async function autoItem(it,st){
+  if(st)st.textContent='Buscant la lletra…';
+  let ok;try{ok=await findLyrics(it)}catch(e){throw new Error('cerca')}
+  if(!ok)return 'none';save();it.lyricsCa=await translateText(it.lyrics,st);save();return it.times?'sync':'plain'}
+async function autoRow(row,it){const st=row.querySelector('.st');
+  try{const r=await autoItem(it,st);st.textContent='';
+    if(r==='none'){toast('No he trobat la lletra d\'aquest tema. Pots enganxar-la tu.');return}
+    renderRows();const d=$('rows').querySelector(`.row[data-i="${row.dataset.i}"] .lyrd`);if(d)d.open=true;
+    toast(r==='sync'?'Lletra trobada (sincronitzada) i traduïda':'Lletra trobada i traduïda (sense sincronitzar)')}
+  catch(e){st.textContent='';toast(e.message==='cerca'?'No s\'ha pogut connectar amb el cercador de lletres':trErr(e));save();renderRows()}}
 async function translateRow(row,it){
   const src=row.querySelector('[data-f=lyrics]').value.trim(),st=row.querySelector('.st');
   if(!src){toast('Primer enganxa la lletra original');return}
-  it.lyrics=src;const stanzas=src.split(/\n\s*\n/),out=[];
-  try{for(let n=0;n<stanzas.length;n++){st.textContent=`Traduint… ${n+1}/${stanzas.length}`;
-      const lines=stanzas[n].split('\n');let res=[],chunk=[];
-      const flush=async()=>{if(!chunk.length)return;let t=(await mm(chunk.join('\n'))).split('\n');
-        if(t.length!==chunk.length){t=[];for(const l of chunk)t.push(l.trim()?await mm(l):'')}res.push(...t);chunk=[]};
-      for(const l of lines){if((chunk.join('\n')+l).length>450)await flush();chunk.push(l)}await flush();out.push(res.join('\n'))}
-    it.lyricsCa=out.join('\n\n');save();renderRows();
-    const r=$('rows').querySelector(`.row[data-i="${row.dataset.i}"] .lyrd`);if(r)r.open=true;toast('Lletra traduïda. Revisa-la i corregeix el que calgui.');
-  }catch(e){st.textContent='';
-    toast(/quota/i.test(e.message)?'S\'ha acabat el límit diari del traductor gratuït. Fes servir el Google Traductor o torna-ho a provar demà.':'No s\'ha pogut traduir. Prova el botó del Google Traductor.')}
-}
+  if(src!==it.lyrics){it.lyrics=src;it.times=null}
+  try{it.lyricsCa=await translateText(src,st);save();renderRows();
+    const r=$('rows').querySelector(`.row[data-i="${row.dataset.i}"] .lyrd`);if(r)r.open=true;toast('Lletra traduïda. Revisa-la i corregeix el que calgui.')}
+  catch(e){st.textContent='';toast(trErr(e))}}
+$('prepAll').onclick=async()=>{const b=$('prepAll'),st=$('prepSt'),its=S().items.filter(it=>!it.lyricsCa&&it.title);
+  if(!its.length){toast('Tots els temes ja tenen lletra');return}b.disabled=true;let ok=0,no=[];
+  try{for(let n=0;n<its.length;n++){const it=its[n];st.textContent=`${n+1}/${its.length}: ${it.title}`;
+      const r=await autoItem(it,null).catch(e=>{if(e.message==='cerca')return 'none';throw e});r==='none'?no.push(it.title):ok++}
+    st.textContent=`Fet: ${ok} lletres trobades i traduïdes.`+(no.length?` No trobades: ${no.join(', ')}.`:'')}
+  catch(e){st.textContent=trErr(e)}b.disabled=false;renderRows()};
+$('mmEmail').value=db.mmEmail||'';$('mmEmail').onchange=e=>{db.mmEmail=e.target.value.trim();save()};
 // ---------- lletra al reproductor ----------
-let sideTab='q',userScroll=0;
-function setTab(t){sideTab=t;$('tQ').setAttribute('aria-pressed',t==='q');$('tL').setAttribute('aria-pressed',t==='l');$('qBox').hidden=t!=='q';$('lyr').hidden=t!=='l'}
+let sideTab='q',userScroll=0,curLn=-1;
+function setTab(t){sideTab=t;$('tQ').setAttribute('aria-pressed',t==='q');$('tL').setAttribute('aria-pressed',t==='l');$('qBox').hidden=t!=='q';$('lyr').hidden=t!=='l';$('offBar').hidden=t!=='l'}
 $('tQ').onclick=()=>setTab('q');$('tL').onclick=()=>setTab('l');
 $('showO').checked=!!db.showO;$('showO').onchange=e=>{db.showO=e.target.checked;save();renderLyr()};
-function renderLyr(){const it=S().items[idx]||S().items[cue??0];const L=$('lyr');
+const curItem=()=>S().items[idx]||S().items[cue??0];
+const synced=it=>it&&Array.isArray(it.times)&&it.lyricsCa&&it.times.length===it.lyricsCa.split('\n').length&&it.times.length===(it.lyrics||'').split('\n').length;
+function renderLyr(){const it=curItem();const L=$('lyr');curLn=-1;
   if(!it){L.innerHTML='<p class="empty">Tria un tema.</p>';return}
-  const ca=(it.lyricsCa||'').split('\n'),or=(it.lyrics||'').split('\n');
-  if(!it.lyricsCa){L.innerHTML=`<div class="h">${esc(it.title)}</div><p class="empty" style="white-space:normal">Aquest tema encara no té lletra traduïda. Afegeix-la a «Editar llista».</p>`;return}
-  const pair=db.showO&&it.lyrics&&ca.length===or.length;
-  L.innerHTML=`<div class="h">${esc(it.title)}</div>`+ca.map((l,n)=>pair&&or[n].trim()?`${esc(l)}\n<span class="o">${esc(or[n])}</span>`:esc(l)+'\n').join('')+
-    (db.showO&&it.lyrics&&!pair?`\n<span class="o">${esc(it.lyrics)}</span>`:'');
+  if(!it.lyricsCa){L.innerHTML=`<div class="h">${esc(it.title)}</div><p class="empty" style="white-space:normal">Aquest tema encara no té lletra traduïda. Prepara-la a «Editar llista».</p>`;return}
+  const ca=it.lyricsCa.split('\n'),or=(it.lyrics||'').split('\n'),pair=db.showO&&it.lyrics&&ca.length===or.length,sy=synced(it);
+  L.classList.toggle('sy',sy);
+  L.innerHTML=`<div class="h">${esc(it.title)}</div>`+ca.map((l,n)=>`<div class="ln" data-n="${n}">${esc(l)||'&nbsp;'}${pair&&or[n].trim()?`<span class="o">${esc(or[n])}</span>`:''}</div>`).join('')+
+    (db.showO&&it.lyrics&&!pair?`<span class="o" style="white-space:pre-wrap">\n${esc(it.lyrics)}</span>`:'');
+  $('offV').textContent=sy?`desfasament ${(it.off||0)>0?'+':''}${it.off||0} s`:'sense sincronitzar';
   L.scrollTop=0}
+function nudge(d){const it=curItem();if(!synced(it))return;it.off=Math.round(((it.off||0)+d)*10)/10;save();$('offV').textContent=`desfasament ${it.off>0?'+':''}${it.off} s`}
+$('offM').onclick=()=>nudge(-1);$('offP').onclick=()=>nudge(1);
 $('lyr').addEventListener('wheel',()=>userScroll=Date.now(),{passive:true});$('lyr').addEventListener('touchmove',()=>userScroll=Date.now(),{passive:true});
-function progress(){try{
-  if(kind==='spotify'&&spState.dur>0)return spState.pos/spState.dur;
-  if(kind==='youtube'&&yt&&yt.getDuration&&yt.getDuration()>0)return yt.getCurrentTime()/yt.getDuration();
-  const v=$('video');if((kind==='fitxer'||kind==='media')&&v.duration>0)return v.currentTime/v.duration;}catch(e){}return null}
-setInterval(()=>{const L=$('lyr');if(L.hidden||Date.now()-userScroll<8000)return;const r=progress();if(r==null)return;
-  const max=L.scrollHeight-L.clientHeight;if(max<=0)return;const t=Math.max(0,Math.min(1,(r-.08)/.84))*max;
-  if(Math.abs(L.scrollTop-t)>4)L.scrollTop=t},700);
+function curTime(){try{
+  if(kind==='spotify'&&spState.dur>0)return(spState.pos+(spState.paused?0:performance.now()-spState.at))/1000;
+  if(kind==='youtube'&&yt&&yt.getCurrentTime)return yt.getCurrentTime();
+  const v=$('video');if(kind==='fitxer'||kind==='media')return v.currentTime;}catch(e){}return null}
+function duration(){try{if(kind==='spotify')return spState.dur/1000;if(kind==='youtube'&&yt&&yt.getDuration)return yt.getDuration();
+  const v=$('video');if(kind==='fitxer'||kind==='media')return v.duration}catch(e){}return 0}
+setInterval(()=>{const L=$('lyr');if(L.hidden)return;const t=curTime();if(t==null)return;const it=curItem();
+  if(synced(it)){const tt=t+(it.off||0);let n=-1;for(let k=0;k<it.times.length;k++){if(it.times[k]<=tt)n=k;else break}
+    if(n!==curLn){L.querySelector('.ln.cur')?.classList.remove('cur');const el=L.querySelector(`.ln[data-n="${n}"]`);curLn=n;
+      if(el){el.classList.add('cur');if(Date.now()-userScroll>6000)L.scrollTop=el.offsetTop-L.clientHeight*.35}}return}
+  if(Date.now()-userScroll<8000)return;const d=duration();if(!(d>0))return;
+  const max=L.scrollHeight-L.clientHeight;if(max<=0)return;const y=Math.max(0,Math.min(1,(t/d-.08)/.84))*max;
+  if(Math.abs(L.scrollTop-y)>4)L.scrollTop=y},250);
 
 function renderAll(){renderSessSel();renderQueue();if($('v-edit').classList.contains('on'))renderRows()}
 if(location.protocol==='file:'&&db.sessions.some(x=>x.items.some(it=>source(it.url).k==='youtube')))$('fileWarn').hidden=false;
