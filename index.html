@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Club d'Escolta de Blues</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Work+Sans:wght@400;500;600&display=swap">
+<style>
+/* VOICE: sala fosca, cartell de concert del South Side; poc text, títols grans per projectar
+   IDEA: el cartell d'un club de blues que va canviant amb cada tema
+   PICTURE: l'escenari (vídeo o targeta del tema) ocupa la major part de la pantalla
+   COLOUR and TYPE: blau nit, blanc trencat, vermell de llum de neó; Big Shoulders (lletra nascuda a Chicago) + Work Sans
+   LAYOUT: escenari a l'esquerra, llista a la dreta; a sota de 900px tot en una columna */
+:root{color-scheme:dark;--bg:#0d1633;--bg2:#142050;--line:#26346b;--ink:#f3eee4;--mut:#a9b2d4;--red:#e2412f;--blue:#7d9bf0;--ok:#4fc38a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Work Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Big Shoulders Display",Impact,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer}
+button:hover{border-color:var(--blue)}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+input,select,textarea{background:#0a1129;border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:16px;width:100%}
+a{color:var(--blue)}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px max(3vw,16px);border-bottom:1px solid var(--line)}
+header h1{font-size:34px;font-weight:800;letter-spacing:.5px}header h1 span{color:var(--red)}
+nav{display:flex;gap:8px;flex-wrap:wrap}nav button[aria-current=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.view{display:none}.view.on{display:block}
+/* reproductor */
+.play{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;padding:20px max(3vw,16px)}
+.stage{background:#000;border-radius:14px;overflow:hidden;position:relative;aspect-ratio:16/9;display:grid;place-items:center}
+.stage>div{position:absolute;inset:0;display:none}.stage>div.on{display:grid;place-items:center}
+#yt iframe,#yt>div,#other iframe{width:100%;height:100%;border:0}
+#vid video{width:100%;height:100%;background:#000}
+#vid .audT{display:none}#vid.aud{background:radial-gradient(120% 90% at 20% 10%,#22337a 0,var(--bg) 60%);align-content:center;gap:3vh;text-align:center;padding:4%}
+#vid.aud .audT{display:block}#vid.aud video{height:56px;width:min(720px,90%);background:transparent}
+#vid .audT h2{font-size:clamp(40px,7vw,120px);font-weight:800}#vid .audT .a{font-size:clamp(22px,3vw,48px);color:var(--mut)}#vid .audT .k{color:var(--red);font-weight:600;font-size:clamp(14px,1.6vw,22px)}
+.tag.ok{color:var(--ok)}
+#card{background:radial-gradient(120% 90% at 20% 10%,#22337a 0,var(--bg) 60%);padding:4%;text-align:center;align-content:center;gap:2vh}
+#card .k{color:var(--red);font-weight:600;font-size:clamp(14px,1.6vw,22px)}
+#card h2{font-size:clamp(40px,7vw,120px);font-weight:800}
+#card .a{font-size:clamp(22px,3vw,48px);color:var(--mut)}
+#card .n{font-size:clamp(15px,1.4vw,22px);color:var(--mut);max-width:60ch;margin:0 auto}
+#sp{background:radial-gradient(120% 90% at 80% 0,#1d3a2e 0,var(--bg) 60%);align-content:center;gap:2vh;padding:3%;text-align:center}
+#sp h2{font-size:clamp(34px,5.5vw,96px);font-weight:800}#sp .a{font-size:clamp(20px,2.6vw,40px);color:var(--mut)}
+#spBox{width:min(640px,92%);margin:0 auto}
+.now{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.now .t{flex:1 1 240px}.now .t b{display:block;font-size:20px}.now .t span{color:var(--mut)}
+.chk{display:flex;gap:8px;align-items:center;color:var(--mut);cursor:pointer}.chk input{width:22px;height:22px}
+.queue{background:var(--bg2);border-radius:14px;padding:12px;max-height:calc(100vh - 140px);overflow:auto}
+.queue h2{font-size:26px;padding:4px 6px 10px}
+.qi{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;text-align:left;border:0;border-radius:8px;background:none;padding:8px}
+.qi:hover{background:#1b2a63}.qi.cur{background:var(--ink);color:var(--bg)}.qi.cur small{color:#3a4570}
+.qi .i{font-family:"Big Shoulders Display",sans-serif;font-size:20px;color:var(--mut);text-align:right}.qi.cur .i{color:var(--red)}
+.qi small{display:block;color:var(--mut)}
+.tag{font-size:12px;border-radius:99px;padding:2px 8px;white-space:nowrap;border:1px solid currentColor}
+.tag.spotify{color:var(--ok)}.tag.youtube{color:#ff6a5c}.tag.falta{color:#f5c04a}.tag.altre,.tag.fitxer,.tag.media{color:var(--blue)}
+.empty{padding:60px 20px;text-align:center;color:var(--mut)}
+/* llistes */
+.edit{padding:20px max(3vw,16px);max-width:1240px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:16px}.bar label{flex:1 1 220px}
+label small{display:block;color:var(--mut);margin-bottom:4px}
+.row{display:grid;grid-template-columns:28px minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.6fr) auto;gap:8px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
+.row .i{font-family:"Big Shoulders Display",sans-serif;font-size:22px;color:var(--mut);padding-top:8px}
+.row .ops{display:flex;gap:4px}.row .ops button{padding:6px 10px}
+.row .hint{font-size:13px;color:var(--mut);margin-top:4px}.row .hint a{margin-right:10px}
+.row .note,.row .lyrd{grid-column:2/5}
+.lyrd summary{font-weight:500;color:var(--mut)}.lyrd .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:8px}.lyrd textarea{min-height:220px;font-size:15px}
+.lyrd .bar{margin:8px 0 0}.lyrd .st{color:var(--mut);font-size:14px}
+.tabs{display:flex;gap:6px;margin-bottom:8px}.tabs button{flex:1;padding:8px}.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#lyr{white-space:pre-wrap;font-size:clamp(18px,1.5vw,26px);line-height:1.6;padding:6px 10px 40vh;scroll-behavior:smooth}
+#lyr .o{display:block;color:var(--mut);font-size:.72em;line-height:1.3;margin-bottom:.35em}
+#lyr .h{font-family:"Big Shoulders Display",sans-serif;font-size:1.4em;font-weight:800;margin-bottom:.4em;white-space:normal}
+.side{display:flex;flex-direction:column;max-height:calc(100vh - 140px)}.side>.queue{flex:1;max-height:none}
+@media(prefers-reduced-motion:reduce){#lyr{scroll-behavior:auto}}
+details{margin-top:24px;background:var(--bg2);border-radius:12px;padding:12px 16px}summary{cursor:pointer;font-weight:600}
+textarea{min-height:180px}
+.help{color:var(--mut);max-width:70ch}
+.dlg{position:fixed;inset:0;background:#000a;display:none;place-items:center;z-index:9}.dlg.on{display:grid}
+.dlg>div{background:var(--bg2);border-radius:14px;padding:24px;max-width:420px;margin:16px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;opacity:0;transition:opacity .3s;pointer-events:none}.toast.on{opacity:1}
+:fullscreen .play{grid-template-columns:minmax(0,1fr) 30vw;padding:12px}:fullscreen .side{max-height:calc(100vh - 24px)}:fullscreen header{display:none}
+@media(max-width:900px){.play{grid-template-columns:minmax(0,1fr)}.queue{max-height:none}}
+@media(max-width:700px){.lyrd .two{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:28px minmax(0,1fr)}.row>*:not(.i){grid-column:2}.row .note{grid-column:2}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Club d'Escolta de <span>Blues</span></h1>
+  <nav>
+    <select id="sessSel" aria-label="Sessió" style="width:auto;min-height:44px"></select>
+    <button data-v="play" aria-current="true">Reproductor</button>
+    <button data-v="edit">Editar llista</button>
+    <button id="fs" title="Pantalla completa (F)">Pantalla completa</button>
+  </nav>
+</header>
+
+<div id="fileWarn" hidden style="background:#f5c04a;color:#1a1400;padding:12px max(3vw,16px);font-weight:500">Has obert el reproductor com a fitxer de l'ordinador. Els vídeos i àudios propis funcionen igual, però els enllaços de YouTube no (YouTube els bloqueja). Fes servir fitxers propis o un altre enllaç per a aquests temes.</div>
+<section class="view on" id="v-play">
+  <div class="play">
+    <div>
+      <div class="stage" id="stage">
+        <div id="card" class="on"><div class="k" id="cK">A punt per començar</div><h2 id="cT">—</h2><div class="a" id="cA"></div><div class="n" id="cN"></div></div>
+        <div id="sp"><div><h2 id="sT"></h2><div class="a" id="sA"></div></div><div id="spBox"><div id="spEl"></div></div></div>
+        <div id="yt"><div id="ytEl"></div></div>
+        <div id="vid"><div class="audT"><div class="k">Ara sona</div><h2 id="vT"></h2><div class="a" id="vA"></div></div><video id="video" controls playsinline></video></div>
+        <div id="other"></div>
+      </div>
+      <div class="now">
+        <button id="prev" title="Anterior (←)">◀ Anterior</button>
+        <button id="pp" class="pri" title="Reprodueix / pausa (espai)">▶ Reprodueix</button>
+        <button id="next" title="Següent (→)">Següent ▶</button>
+        <div class="t"><b id="nT"></b><span id="nA"></span></div>
+        <label class="chk"><input type="checkbox" id="auto"> Passa sol al tema següent</label>
+        <button id="loadFiles" title="Tria vídeos o àudios del teu ordinador">Fitxers locals…</button>
+        <input type="file" id="fileIn" multiple accept="video/*,audio/*" hidden>
+      </div>
+    </div>
+    <aside class="side"><div class="tabs"><button id="tQ" aria-pressed="true">Llista</button><button id="tL" aria-pressed="false">Lletra en català</button></div>
+      <div class="queue" id="qBox"><h2 id="qTitle">Llista</h2><div id="queue"></div></div>
+      <div class="queue" id="lyr" hidden></div>
+      <label class="chk" style="margin-top:8px"><input type="checkbox" id="showO"> Mostra també la lletra original</label></aside>
+  </div>
+</section>
+
+<section class="view" id="v-edit">
+  <div class="edit">
+    <div class="bar">
+      <label><small>Nom de la sessió</small><input id="sName"></label>
+      <button id="newS">Nova sessió</button>
+      <button id="dupS">Duplica</button>
+      <button id="delS">Esborra</button>
+    </div>
+    <p class="help">Cada tema necessita un enllaç: de Spotify (Compartir › Copiar l'enllaç de la cançó), de YouTube, de Vimeo, un enllaç directe a un .mp4/.mp3, o un fitxer del teu ordinador (botó <b>Fitxer…</b> de cada tema). Els fitxers propis es reprodueixen aquí mateix, sense anuncis, i el reproductor els recorda: només els has de triar una vegada a cada ordinador. Els temes marcats en groc encara no tenen enllaç ni fitxer.</p>
+    <div id="rows"></div>
+    <div class="bar" style="margin-top:12px"><button id="addR">+ Afegeix un tema</button><button id="addF">+ Afegeix vídeos o àudios de l'ordinador</button><input type="file" id="addFIn" multiple accept="video/*,audio/*" hidden><input type="file" id="rowFIn" accept="video/*,audio/*" hidden></div>
+    <details open>
+      <summary>Enganxa una llista sencera</summary>
+      <p class="help">Una línia per tema, com al teu document: <i>Títol – Artista – enllaç</i>. Si la línia acaba amb «Spotify» i no té enllaç, quedarà marcada perquè l'hi afegeixis. Els temes s'afegeixen al final de la sessió actual.</p>
+      <textarea id="paste" placeholder="Juke – Little Walter - https://youtu.be/kWLQSplVP3Y"></textarea>
+      <div class="bar" style="margin-top:8px"><button class="pri" id="doPaste">Afegeix aquests temes</button></div>
+    </details>
+    <details>
+      <summary>Desa o porta la llista a un altre ordinador</summary>
+      <p class="help">Les llistes es guarden en aquest navegador. Per fer-les servir en un altre ordinador (per exemple, el de la biblioteca), descarrega-les i carrega-les allà.</p>
+      <div class="bar"><button id="exp">Descarrega totes les sessions</button><button id="impB">Carrega sessions d'un fitxer</button><input type="file" id="impIn" accept=".json,application/json" hidden></div>
+    </details>
+  </div>
+</section>
+
+<div class="dlg" id="dlg"><div><p id="dlgT"></p><div class="bar"><button class="pri" id="dlgY">Sí, esborra-la</button><button id="dlgN">Cancel·la</button></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const KEY='blues-player-v1';
+const CHICAGO=`I Be's Troubled - Muddy Waters - Spotify
+I Can't Be Satisfied - Muddy Waters - Spotify
+Train Fare Home Blues - Muddy Waters - Spotify
+Rollin' Stone - Muddy Waters - Spotify
+Smokestack Lightning - Howlin' Wolf
+Dust my broom – Robert Johnson
+Dust my broom – Elmore James - https://youtu.be/aKo80b-QfK0
+Dust my broom – ZZ Top - https://youtu.be/Oqx8jeVFsjI
+Juke – Little Walter - https://youtu.be/kWLQSplVP3Y
+Mannish boy – Muddy Waters, Willie Dixon - Spotify
+I just want to make love to you – Etta James - Spotify
+Back door man – Howlin' Wolf - https://youtu.be/gcxR1Rx7aTw
+Wang dang doodle – Koko Taylor - https://youtu.be/qyUHkY0K8HE
+I'm a man – Bo Diddley - https://youtu.be/_4gTFwxXS4U
+Maybellene – Chuck Berry - https://youtu.be/eE7VMVNGRNU
+Nine below zero – Sonny Boy Williamson - https://youtu.be/LuvMtCgSjug
+Otis in the dark – Otis Spann - https://youtu.be/MGXRAIMQV9c`;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+
+// ---------- dades ----------
+function parseLine(line){
+  let s=line.replace(/^[\s•·*\-–\d.)]+(?=\S)/,'').replace(/™/g,'').trim();
+  if(!s)return null;
+  let url='';const m=s.match(/(https?:\/\/\S+|spotify:\S+|fitxer:\S+)/i);
+  if(m){url=m[1];s=s.replace(m[1],'');}
+  let wantSp=false;
+  if(/\bspotify\s*$/i.test(s)){wantSp=true;s=s.replace(/\bspotify\s*$/i,'');}
+  s=s.replace(/[\s\-–—]+$/,'').trim();
+  const p=s.split(/\s*[–—]\s*|\s+-\s*|\s*-\s+/);
+  const title=(p.shift()||'').trim(), artist=p.join(' – ').trim();
+  return{id:uid(),title,artist,url,note:'',wantSp};
+}
+function source(url){
+  url=(url||'').trim();
+  if(!url)return{k:'falta'};
+  let m;
+  if(m=url.match(/^spotify:(track|album|playlist|episode):([A-Za-z0-9]+)/))return{k:'spotify',uri:`spotify:${m[1]}:${m[2]}`};
+  if(m=url.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(?:embed\/)?(track|album|playlist|episode)\/([A-Za-z0-9]+)/))return{k:'spotify',uri:`spotify:${m[1]}:${m[2]}`};
+  if(m=url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/))([\w-]{11})/)){
+    const t=url.match(/[?&](?:t|start)=(\d+)/);return{k:'youtube',id:m[1],start:t?+t[1]:0};}
+  if(m=url.match(/vimeo\.com\/(?:video\/)?(\d+)/))return{k:'altre',src:`https://player.vimeo.com/video/${m[1]}?autoplay=1`};
+  if(m=url.match(/dailymotion\.com\/video\/([a-z0-9]+)/i))return{k:'altre',src:`https://www.dailymotion.com/embed/video/${m[1]}?autoplay=1`};
+  if(m=url.match(/archive\.org\/details\/([^?#]+)/))return{k:'altre',src:`https://archive.org/embed/${m[1]}?autoplay=1`};
+  if(m=url.match(/^fitxer:(.+)$/i))return{k:'fitxer',name:m[1].trim()};
+  if(/\.(mp4|webm|ogv|mov|m4v|mp3|m4a|ogg|oga|wav|flac)(\?|#|$)/i.test(url))return{k:'media',src:url};
+  if(/^https?:\/\//.test(url))return{k:'altre',src:url,raw:true};
+  return{k:'falta'};
+}
+const AUD=/\.(mp3|m4a|ogg|oga|wav|flac|aac|opus)$/i;
+// ---------- fitxers guardats al navegador (IndexedDB) ----------
+let idbP=null;const stored=new Set();
+function idb(){if(!idbP)idbP=new Promise((ok,ko)=>{const r=indexedDB.open('blues-fitxers',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});return idbP}
+async function idbDo(mode,fn){const d=await idb();return new Promise((ok,ko)=>{const t=d.transaction('f',mode),st=t.objectStore('f'),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>ko(t.error)})}
+async function keepFile(f){const k=f.name.toLowerCase();localFiles.set(k,URL.createObjectURL(f));
+  try{await idbDo('readwrite',st=>st.put(f,k));stored.add(k)}catch(e){toast('No s\'ha pogut guardar «'+f.name+'»: potser no hi ha prou espai')}}
+async function fileURL(name){const k=name.toLowerCase();if(localFiles.has(k))return localFiles.get(k);
+  try{const b=await idbDo('readonly',st=>st.get(k));if(b){const u=URL.createObjectURL(b);localFiles.set(k,u);return u}}catch(e){}return null}
+idbDo('readonly',st=>st.getAllKeys()).then(ks=>{(ks||[]).forEach(k=>stored.add(k));renderAll()}).catch(()=>{});
+function fromName(n){const b=n.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ').trim(),p=b.split(/\s+-\s+|\s*[–—]\s*/);
+  return p.length>1?{artist:p[0].trim(),title:p.slice(1).join(' – ').trim()}:{artist:'',title:b}}
+function tagOf(it){const src=source(it.url);if(src.k!=='fitxer')return[src.k,LABEL[src.k]];
+  const k=src.name.toLowerCase();return stored.has(k)||localFiles.has(k)?['ok','Fitxer ✓']:['falta','Falta el fitxer']}
+const LABEL={spotify:'Spotify',youtube:'YouTube',falta:'Falta enllaç',altre:'Vídeo',fitxer:'Fitxer',media:'Fitxer web'};
+
+let db;
+try{db=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!db||!Array.isArray(db.sessions)||!db.sessions.length){
+  db={cur:null,auto:false,sessions:[{id:uid(),name:'Chicago 1',items:CHICAGO.split('\n').map(parseLine).filter(Boolean)}]};
+}
+db.cur=db.sessions.some(s=>s.id===db.cur)?db.cur:db.sessions[0].id;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+const S=()=>db.sessions.find(s=>s.id===db.cur);
+let idx=-1,cue=0,playTok=0;const localFiles=new Map();
+
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600)}
+
+// ---------- capçalera ----------
+function renderSessSel(){$('sessSel').innerHTML=db.sessions.map(s=>`<option value="${esc(s.id)}"${s.id===db.cur?' selected':''}>${esc(s.name)}</option>`).join('')}
+$('sessSel').onchange=e=>{stopAll();db.cur=e.target.value;idx=-1;cue=0;save();renderAll();showCard(0,'A punt per començar')};
+document.querySelectorAll('nav button[data-v]').forEach(b=>b.onclick=()=>setView(b.dataset.v));
+function setView(v){document.querySelectorAll('nav button[data-v]').forEach(b=>b.setAttribute('aria-current',b.dataset.v===v));
+  $('v-play').classList.toggle('on',v==='play');$('v-edit').classList.toggle('on',v==='edit');if(v==='play')renderQueue();else renderRows();}
+$('fs').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}};
+
+// ---------- cua ----------
+function renderQueue(){
+  const s=S();$('qTitle').textContent=s.name;
+  if(!s.items.length){$('queue').innerHTML='<p class="empty">Aquesta sessió encara no té temes. Ves a «Editar llista».</p>';return}
+  $('queue').innerHTML=s.items.map((it,i)=>{const [k,lb]=tagOf(it);
+    return`<button class="qi${i===idx?' cur':''}" data-i="${i}"><span class="i">${i+1}</span><span><b>${esc(it.title)}</b><small>${esc(it.artist)}</small></span><span class="tag ${k}">${lb}</span></button>`}).join('');
+  $('queue').querySelectorAll('.qi').forEach(b=>b.onclick=()=>playAt(+b.dataset.i));
+  const c=$('queue').querySelector('.cur');if(c)c.scrollIntoView({block:'nearest'});
+}
+
+// ---------- reproductors ----------
+let yt=null,ytReady=false,ytPending=null,sp=null,spPending=null,spState={paused:true,pos:0,dur:0,ended:false},kind=null;
+window.onYouTubeIframeAPIReady=()=>{ytReady=true;if(ytPending){const p=ytPending;ytPending=null;playYT(p)}};
+let spApi=null,spMaking=false;
+window.onSpotifyIframeApiReady=api=>{spApi=api;if(spPending){const p=spPending;spPending=null;playSP(p)}};
+function makeSP(uri){spMaking=true;
+  spApi.createController($('spEl'),{width:'100%',height:232,uri},c=>{
+    sp=c;spMaking=false;c.addListener('playback_update',e=>{const d=e.data;spState.paused=d.isPaused;spState.pos=d.position;spState.dur=d.duration;
+      if(kind==='spotify'){updPP(!d.isPaused);if(d.duration>0&&d.position>=d.duration-800&&!spState.ended){spState.ended=true;onEnded()}}});
+    c.addListener('ready',()=>{try{c.play()}catch(e){}});
+    if(spPending){const p=spPending;spPending=null;playSP(p)}});
+}
+function loadScript(src){const s=document.createElement('script');s.src=src;s.async=true;s.onerror=()=>toast('No s\'ha pogut connectar amb '+new URL(src).hostname);document.head.appendChild(s)}
+loadScript('https://www.youtube.com/iframe_api');
+loadScript('https://open.spotify.com/embed/iframe-api/v1');
+
+function showLayer(id){['card','sp','yt','vid','other'].forEach(x=>$(x).classList.toggle('on',x===id))}
+function stopAll(){
+  try{if(yt&&yt.pauseVideo)yt.pauseVideo()}catch(e){}
+  try{if(sp&&kind==='spotify'&&!spState.paused)sp.togglePlay()}catch(e){}
+  const v=$('video');v.pause();$('other').innerHTML='';kind=null;updPP(false);
+}
+function showCard(i,k){const it=S().items[i];showLayer('card');$('cK').textContent=k;
+  $('cT').textContent=it?it.title:S().name;$('cA').textContent=it?it.artist:'';$('cN').textContent=it?it.note:'';}
+function playYT(src){
+  if(!ytReady){ytPending=src;return}
+  if(!yt){yt=new YT.Player('ytEl',{width:'100%',height:'100%',videoId:src.id,playerVars:{autoplay:1,start:src.start,rel:0,playsinline:1},
+    events:{onStateChange:e=>{if(kind!=='youtube')return;updPP(e.data===1);if(e.data===0)onEnded()}}})}
+  else yt.loadVideoById({videoId:src.id,startSeconds:src.start});
+}
+function playSP(uri){
+  spState.ended=false;
+  if(!sp){if(spApi&&!spMaking)makeSP(uri);else spPending=uri;return}
+sp.loadUri(uri);setTimeout(()=>{try{sp.play()}catch(e){}},700);
+}
+function playAt(i){
+  const s=S();if(i<0||i>=s.items.length)return;
+  stopAll();idx=i;cue=null;const it=s.items[i],src=source(it.url);kind=src.k;
+  $('nT').textContent=`${i+1}. ${it.title}`;$('nA').textContent=it.artist;renderQueue();renderLyr();if(it.lyricsCa)setTab('l');
+  if(src.k==='spotify'){showLayer('sp');$('sT').textContent=it.title;$('sA').textContent=it.artist;playSP(src.uri)}
+  else if(src.k==='youtube'){
+    if(location.protocol==='file:'){showCard(i,'YouTube no funciona amb el reproductor obert com a fitxer');$('cN').textContent="Obre el reproductor des de la seva adreça web per veure aquest vídeo.";kind=null;return}
+    showLayer('yt');playYT(src)}
+  else if(src.k==='media'||src.k==='fitxer'){
+    const tok=++playTok;
+    (src.k==='fitxer'?fileURL(src.name):Promise.resolve(src.src)).then(url=>{
+      if(tok!==playTok||idx!==i)return;
+      if(!url){showCard(i,`Falta el fitxer «${src.name}» en aquest ordinador: tria'l amb el botó Fitxers locals`);kind=null;return}
+      const aud=AUD.test(src.name||src.src.split(/[?#]/)[0]);$('vid').classList.toggle('aud',aud);
+      $('vT').textContent=it.title;$('vA').textContent=it.artist;
+      showLayer('vid');const v=$('video');v.src=url;v.play().catch(()=>{});
+    });
+  }
+  else if(src.k==='altre'){
+    if(src.raw){showCard(i,'Aquest enllaç no es pot reproduir aquí');$('cN').innerHTML=`<a href="${esc(it.url)}" target="_blank" rel="noopener">Obre'l en una pestanya nova ↗</a>`;kind=null;return}
+    showLayer('other');$('other').innerHTML=`<iframe src="${esc(src.src)}" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>`;
+  }
+  else{showCard(i,'Aquest tema encara no té enllaç');kind=null}
+}
+$('video').onplay=()=>updPP(true);$('video').onpause=()=>updPP(false);$('video').onended=()=>onEnded();
+function onEnded(){updPP(false);const n=idx+1,s=S();
+  if(n>=s.items.length){showCard(-1,'Fi de la sessió');$('cT').textContent='Gràcies per escoltar';$('cA').textContent=s.name;kind=null;return}
+  if(db.auto)setTimeout(()=>playAt(n),1500);
+  else{kind=null;cue=n;showCard(n,'A continuació');}
+}
+function updPP(on){$('pp').textContent=on?'❚❚ Pausa':'▶ Reprodueix'}
+function togglePP(){
+  if(kind==='youtube'&&yt){yt.getPlayerState()===1?yt.pauseVideo():yt.playVideo()}
+  else if(kind==='spotify'&&sp){sp.togglePlay()}
+  else if(kind==='fitxer'||kind==='media'){const v=$('video');v.paused?v.play():v.pause()}
+  else playAt(cue??Math.max(idx,0));
+}
+$('pp').onclick=togglePP;$('next').onclick=()=>playAt(cue??Math.min(idx+1,S().items.length-1));$('prev').onclick=()=>playAt(Math.max(idx-1,0));
+$('auto').checked=!!db.auto;$('auto').onchange=e=>{db.auto=e.target.checked;save()};
+$('loadFiles').onclick=()=>$('fileIn').click();
+$('fileIn').onchange=async e=>{const fs=[...e.target.files];e.target.value='';toast('Guardant fitxers…');for(const f of fs)await keepFile(f);toast(`${fs.length} fitxer(s) a punt`);renderQueue()};
+$('addF').onclick=()=>$('addFIn').click();
+$('addFIn').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;toast('Guardant fitxers…');
+  for(const f of fs){await keepFile(f);const n=fromName(f.name);S().items.push({id:uid(),title:n.title,artist:n.artist,url:'fitxer:'+f.name,note:''})}
+  save();renderRows();toast(`${fs.length} temes afegits`)};
+let rowTarget=-1;
+$('rowFIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';const it=S().items[rowTarget];if(!f||!it)return;
+  toast('Guardant fitxer…');await keepFile(f);it.url='fitxer:'+f.name;it.wantSp=false;if(!it.title){const n=fromName(f.name);it.title=n.title;it.artist=it.artist||n.artist}
+  save();renderRows();toast('Fitxer afegit')};
+document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select'))return;
+  if(e.key===' '){e.preventDefault();togglePP()}else if(e.key==='ArrowRight')$('next').click();else if(e.key==='ArrowLeft')$('prev').click();else if(e.key==='f'||e.key==='F')$('fs').click()});
+
+// ---------- edició ----------
+function renderRows(){
+  const s=S();$('sName').value=s.name;
+  $('rows').innerHTML=s.items.map((it,i)=>{const src=source(it.url),q=encodeURIComponent(`${it.title} ${it.artist}`);
+    return`<div class="row" data-i="${i}"><span class="i">${i+1}</span>
+    <label><small>Títol</small><input data-f="title" value="${esc(it.title)}"></label>
+    <label><small>Artista</small><input data-f="artist" value="${esc(it.artist)}"></label>
+    <label><small>Enllaç <span class="tag ${tagOf(it)[0]}">${tagOf(it)[1]}</span></small><input data-f="url" value="${esc(it.url)}" placeholder="${it.wantSp?'Enganxa l\'enllaç de Spotify':'https://…'}">
+      <div class="hint"><a href="https://open.spotify.com/search/${q}" target="_blank" rel="noopener">Cerca a Spotify ↗</a><a href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">Cerca a YouTube ↗</a></div></label>
+    <div class="ops"><button data-op="file" title="Tria un fitxer de l'ordinador">Fitxer…</button><button data-op="up" title="Puja">↑</button><button data-op="down" title="Baixa">↓</button><button data-op="del" title="Treu">✕</button></div>
+    <details class="lyrd"${it.lyricsCa?'':''}><summary>Lletra ${it.lyricsCa?'<span class="tag ok">traduïda ✓</span>':it.lyrics?'<span class="tag falta">sense traduir</span>':'(cap)'}</summary>
+      <div class="two"><label><small>Original (enganxa-la aquí)</small><textarea data-f="lyrics">${esc(it.lyrics)}</textarea></label>
+      <label><small>En català (es pot corregir)</small><textarea data-f="lyricsCa">${esc(it.lyricsCa)}</textarea></label></div>
+      <div class="bar"><button data-op="tr" class="pri">Tradueix al català</button><button data-op="gt">Obre-la al Google Traductor ↗</button><span class="st"></span></div></details>
+    <label class="note"><small>Nota per a la pantalla (opcional: any, disc, comentari)</small><input data-f="note" value="${esc(it.note)}"></label></div>`}).join('')||'<p class="empty">Cap tema encara.</p>';
+}
+$('rows').addEventListener('change',e=>{const r=e.target.closest('.row'),f=e.target.dataset.f;if(!r||!f)return;
+  const it=S().items[+r.dataset.i];it[f]=e.target.value.trim();if(f==='url')it.wantSp=false;save();renderSessSel();if(f==='url')renderRows()});
+$('rows').addEventListener('click',e=>{const b=e.target.closest('button[data-op]');if(!b)return;const it=S().items,i=+b.closest('.row').dataset.i;
+  if(b.dataset.op==='tr'){translateRow(b.closest('.row'),it[i]);return}
+  if(b.dataset.op==='gt'){const t=b.closest('.row').querySelector('[data-f=lyrics]').value.trim();
+    if(!t){toast('Primer enganxa la lletra original');return}
+    window.open('https://translate.google.com/?sl=auto&tl=ca&op=translate&text='+encodeURIComponent(t),'_blank','noopener');return}
+  if(b.dataset.op==='file'){rowTarget=i;$('rowFIn').click();return}
+  if(b.dataset.op==='del')it.splice(i,1);else{const j=b.dataset.op==='up'?i-1:i+1;if(j<0||j>=it.length)return;[it[i],it[j]]=[it[j],it[i]]}
+  idx=-1;save();renderRows()});
+$('sName').onchange=e=>{S().name=e.target.value.trim()||'Sessió sense nom';save();renderSessSel()};
+$('addR').onclick=()=>{S().items.push({id:uid(),title:'',artist:'',url:'',note:''});save();renderRows();const r=$('rows').querySelectorAll('.row');r[r.length-1]?.querySelector('input').focus()};
+$('doPaste').onclick=()=>{const n=$('paste').value.split('\n').map(parseLine).filter(Boolean);if(!n.length)return;
+  S().items.push(...n);$('paste').value='';save();renderRows();toast(`${n.length} temes afegits`)};
+$('newS').onclick=()=>{const s={id:uid(),name:'Sessió nova',items:[]};db.sessions.push(s);db.cur=s.id;idx=-1;save();renderAll();$('sName').select()};
+$('dupS').onclick=()=>{const s=JSON.parse(JSON.stringify(S()));s.id=uid();s.name+=' (còpia)';db.sessions.push(s);db.cur=s.id;save();renderAll()};
+$('delS').onclick=()=>{$('dlgT').textContent=`Vols esborrar la sessió «${S().name}»?`;$('dlg').classList.add('on')};
+$('dlgN').onclick=()=>$('dlg').classList.remove('on');
+$('dlgY').onclick=()=>{$('dlg').classList.remove('on');db.sessions=db.sessions.filter(s=>s.id!==db.cur);
+  if(!db.sessions.length)db.sessions.push({id:uid(),name:'Sessió nova',items:[]});db.cur=db.sessions[0].id;idx=-1;save();renderAll()};
+$('exp').onclick=()=>{const b=new Blob([JSON.stringify(db,null,1)],{type:'application/json'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download='sessions-blues.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+$('impB').onclick=()=>$('impIn').click();
+$('impIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());
+  const add=(d.sessions||[]).filter(s=>s&&Array.isArray(s.items)).map(s=>({id:uid(),name:String(s.name||'Sessió'),items:s.items.map(it=>({id:uid(),title:String(it.title||''),artist:String(it.artist||''),url:String(it.url||''),note:String(it.note||''),lyrics:String(it.lyrics||''),lyricsCa:String(it.lyricsCa||'')}))}));
+  db.sessions.push(...add);save();renderAll();toast(`${add.length} sessions carregades`)}catch(err){toast('Aquest fitxer no és una llista vàlida')}e.target.value=''};
+
+// ---------- traducció ----------
+async function mm(q){const r=await fetch('https://api.mymemory.translated.net/get?langpair=en|ca&q='+encodeURIComponent(q));
+  const d=await r.json();if(d.responseStatus!=200&&d.responseStatus!=='200')throw new Error(d.responseDetails||'error');
+  const t=d.responseData&&d.responseData.translatedText||'';if(/MYMEMORY WARNING|QUOTA/i.test(t))throw new Error('quota');
+  const x=document.createElement('textarea');x.innerHTML=t;return x.value}
+async function translateRow(row,it){
+  const src=row.querySelector('[data-f=lyrics]').value.trim(),st=row.querySelector('.st');
+  if(!src){toast('Primer enganxa la lletra original');return}
+  it.lyrics=src;const stanzas=src.split(/\n\s*\n/),out=[];
+  try{for(let n=0;n<stanzas.length;n++){st.textContent=`Traduint… ${n+1}/${stanzas.length}`;
+      const lines=stanzas[n].split('\n');let res=[],chunk=[];
+      const flush=async()=>{if(!chunk.length)return;let t=(await mm(chunk.join('\n'))).split('\n');
+        if(t.length!==chunk.length){t=[];for(const l of chunk)t.push(l.trim()?await mm(l):'')}res.push(...t);chunk=[]};
+      for(const l of lines){if((chunk.join('\n')+l).length>450)await flush();chunk.push(l)}await flush();out.push(res.join('\n'))}
+    it.lyricsCa=out.join('\n\n');save();renderRows();
+    const r=$('rows').querySelector(`.row[data-i="${row.dataset.i}"] .lyrd`);if(r)r.open=true;toast('Lletra traduïda. Revisa-la i corregeix el que calgui.');
+  }catch(e){st.textContent='';
+    toast(/quota/i.test(e.message)?'S\'ha acabat el límit diari del traductor gratuït. Fes servir el Google Traductor o torna-ho a provar demà.':'No s\'ha pogut traduir. Prova el botó del Google Traductor.')}
+}
+// ---------- lletra al reproductor ----------
+let sideTab='q',userScroll=0;
+function setTab(t){sideTab=t;$('tQ').setAttribute('aria-pressed',t==='q');$('tL').setAttribute('aria-pressed',t==='l');$('qBox').hidden=t!=='q';$('lyr').hidden=t!=='l'}
+$('tQ').onclick=()=>setTab('q');$('tL').onclick=()=>setTab('l');
+$('showO').checked=!!db.showO;$('showO').onchange=e=>{db.showO=e.target.checked;save();renderLyr()};
+function renderLyr(){const it=S().items[idx]||S().items[cue??0];const L=$('lyr');
+  if(!it){L.innerHTML='<p class="empty">Tria un tema.</p>';return}
+  const ca=(it.lyricsCa||'').split('\n'),or=(it.lyrics||'').split('\n');
+  if(!it.lyricsCa){L.innerHTML=`<div class="h">${esc(it.title)}</div><p class="empty" style="white-space:normal">Aquest tema encara no té lletra traduïda. Afegeix-la a «Editar llista».</p>`;return}
+  const pair=db.showO&&it.lyrics&&ca.length===or.length;
+  L.innerHTML=`<div class="h">${esc(it.title)}</div>`+ca.map((l,n)=>pair&&or[n].trim()?`${esc(l)}\n<span class="o">${esc(or[n])}</span>`:esc(l)+'\n').join('')+
+    (db.showO&&it.lyrics&&!pair?`\n<span class="o">${esc(it.lyrics)}</span>`:'');
+  L.scrollTop=0}
+$('lyr').addEventListener('wheel',()=>userScroll=Date.now(),{passive:true});$('lyr').addEventListener('touchmove',()=>userScroll=Date.now(),{passive:true});
+function progress(){try{
+  if(kind==='spotify'&&spState.dur>0)return spState.pos/spState.dur;
+  if(kind==='youtube'&&yt&&yt.getDuration&&yt.getDuration()>0)return yt.getCurrentTime()/yt.getDuration();
+  const v=$('video');if((kind==='fitxer'||kind==='media')&&v.duration>0)return v.currentTime/v.duration;}catch(e){}return null}
+setInterval(()=>{const L=$('lyr');if(L.hidden||Date.now()-userScroll<8000)return;const r=progress();if(r==null)return;
+  const max=L.scrollHeight-L.clientHeight;if(max<=0)return;const t=Math.max(0,Math.min(1,(r-.08)/.84))*max;
+  if(Math.abs(L.scrollTop-t)>4)L.scrollTop=t},700);
+
+function renderAll(){renderSessSel();renderQueue();if($('v-edit').classList.contains('on'))renderRows()}
+if(location.protocol==='file:'&&db.sessions.some(x=>x.items.some(it=>source(it.url).k==='youtube')))$('fileWarn').hidden=false;
+renderAll();showCard(0,'A punt per començar');
+}
+</script>
+</body>
+</html>
